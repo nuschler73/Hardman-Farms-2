@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hardman Farms 2nd Ward CRM</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f9f9f7; color: #1a1a1a; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+.header { padding: 12px 16px; border-bottom: 1px solid #e5e5e0; display: flex; align-items: center; gap: 12px; background: #fff; flex-shrink: 0; }
+.header h1 { font-size: 16px; font-weight: 500; }
+.tabs { display: flex; gap: 4px; margin-left: auto; }
+.tab-btn { padding: 6px 14px; font-size: 13px; border: 1px solid #ddd; border-radius: 8px; background: transparent; cursor: pointer; color: #666; }
+.tab-btn.active { background: #f0f0ec; color: #1a1a1a; font-weight: 500; }
+.content { flex: 1; overflow: hidden; display: flex; min-height: 0; }
+.view { display: none; width: 100%; overflow: hidden; }
+.view.active { display: flex; }
+.map-container { position: relative; width: 100%; overflow: hidden; background: #f0f4f0; }
+.map-svg { width: 100%; height: 100%; }
+.zone-legend { position: absolute; top: 10px; right: 10px; background: #fff; border: 1px solid #e5e5e0; border-radius: 8px; padding: 10px 12px; font-size: 11px; max-height: calc(100% - 20px); overflow-y: auto; }
+.zone-legend h3 { font-size: 11px; font-weight: 500; margin-bottom: 6px; color: #888; }
+.legend-item { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; cursor: pointer; padding: 2px 3px; border-radius: 3px; }
+.legend-item:hover { background: #f0f0ec; }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.map-tooltip { position: absolute; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 8px 12px; font-size: 12px; pointer-events: none; display: none; max-width: 220px; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.map-tooltip .tt-name { font-weight: 500; font-size: 13px; margin-bottom: 2px; }
+.crm-view { display: flex; width: 100%; overflow: hidden; }
+.crm-sidebar { width: 270px; flex-shrink: 0; border-right: 1px solid #e5e5e0; overflow-y: auto; display: flex; flex-direction: column; background: #fff; }
+.crm-search { padding: 8px; border-bottom: 1px solid #e5e5e0; flex-shrink: 0; }
+.crm-search input { width: 100%; padding: 6px 10px; font-size: 13px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #1a1a1a; outline: none; }
+.zone-filter { padding: 6px 8px; border-bottom: 1px solid #e5e5e0; display: flex; gap: 3px; flex-wrap: wrap; flex-shrink: 0; }
+.zf-btn { padding: 2px 7px; font-size: 10px; border-radius: 99px; border: 1px solid; cursor: pointer; font-weight: 500; background: transparent; }
+.hh-list-scroll { flex: 1; overflow-y: auto; }
+.household-item { padding: 9px 12px; border-bottom: 1px solid #f0f0ec; cursor: pointer; }
+.household-item:hover { background: #f9f9f7; }
+.household-item.selected { background: #f0f0ec; border-left: 2px solid #2563EB; }
+.hh-name { font-size: 12px; font-weight: 500; }
+.hh-street { font-size: 11px; color: #888; margin-top: 1px; }
+.hh-zone-badge { display: inline-block; font-size: 10px; font-weight: 500; border-radius: 99px; padding: 1px 6px; margin-top: 3px; }
+.hh-has-notes { float: right; font-size: 10px; color: #B45309; }
+.crm-detail { flex: 1; overflow-y: auto; padding: 18px 22px; background: #fff; }
+.crm-placeholder { display: flex; align-items: center; justify-content: center; height: 100%; color: #aaa; font-size: 14px; }
+.detail-name { font-size: 19px; font-weight: 500; }
+.detail-addr { font-size: 13px; color: #888; margin-top: 2px; margin-bottom: 8px; }
+.detail-zone-badge { display: inline-block; font-size: 12px; font-weight: 500; border-radius: 99px; padding: 3px 10px; }
+.section-label { font-size: 11px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 7px; margin-top: 16px; }
+.member-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.member-chip { padding: 3px 9px; background: #f0f0ec; border-radius: 6px; font-size: 12px; }
+.member-chip .age { color: #888; margin-left: 3px; }
+.notes-area { width: 100%; min-height: 110px; padding: 9px 11px; font-size: 13px; border: 1px solid #ddd; border-radius: 8px; font-family: inherit; resize: vertical; line-height: 1.6; margin-top: 4px; outline: none; }
+.save-btn { padding: 5px 14px; font-size: 13px; border: 1px solid #ddd; border-radius: 8px; background: transparent; cursor: pointer; margin-top: 7px; }
+.save-btn:hover { background: #f0f0ec; }
+.saved-msg { font-size: 12px; color: #16a34a; margin-left: 8px; display: none; }
+.assign-select { padding: 5px 8px; font-size: 13px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+.zones-view { padding: 16px 20px; overflow-y: auto; width: 100%; background: #f9f9f7; }
+.zones-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+.zone-card { background: #fff; border: 1px solid #e5e5e0; border-radius: 12px; padding: 14px 18px; }
+.zone-card-header { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.zone-color-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+.zone-card-name { font-size: 14px; font-weight: 500; }
+.zone-captain-input { width: 100%; padding: 5px 8px; font-size: 13px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 9px; outline: none; }
+.zone-hh-list { font-size: 12px; color: #888; line-height: 1.9; }
+.zone-hh-list div { cursor: pointer; }
+.zone-hh-list div:hover { color: #1a1a1a; }
+.zone-count-badge { font-size: 11px; color: #aaa; margin-bottom: 7px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Hardman Farms 2nd Ward</h1>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('map')">Map</button>
+      <button class="tab-btn" onclick="switchTab('crm')">Members</button>
+      <button class="tab-btn" onclick="switchTab('zones')">Zones</button>
+    </div>
+  </div>
+  <div class="content">
+    <div class="view active" id="view-map" style="position:relative;">
+      <div class="map-container" id="map-container">
+        <svg class="map-svg" id="map-svg" viewBox="0 0 820 540"></svg>
+        <div class="zone-legend" id="zone-legend"><h3>Zones</h3></div>
+        <div class="map-tooltip" id="map-tooltip"></div>
+      </div>
+    </div>
+    <div class="view" id="view-crm">
+      <div class="crm-view">
+        <div class="crm-sidebar">
+          <div class="crm-search"><input type="text" placeholder="Search households..." oninput="filterHouseholds(this.value)"></div>
+          <div class="zone-filter" id="zone-filter-bar"></div>
+          <div class="hh-list-scroll" id="hh-list"></div>
+        </div>
+        <div class="crm-detail" id="crm-detail"><div class="crm-placeholder">Select a household</div></div>
+      </div>
+    </div>
+    <div class="view" id="view-zones">
+      <div class="zones-view">
+        <div style="font-size:13px;color:#888;">12 zones · assign captains and view household rosters below</div>
+        <div class="zones-grid" id="zones-grid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const ZONES=[
+  {id:'z01',name:'Zone 1 — 1470 N',color:'#2563EB',desc:'All of 1470 N'},
+  {id:'z02',name:'Zone 2 — 1530 N West',color:'#1D9E75',desc:'West side of 1530 N'},
+  {id:'z03',name:'Zone 3 — 1530 N East',color:'#0F6E56',desc:'East side of 1530 N'},
+  {id:'z04',name:'Zone 4 — 1630/1650 N West',color:'#D85A30',desc:'West side of 1630/1650 N'},
+  {id:'z05',name:'Zone 5 — 1630/1650 N East',color:'#993C1D',desc:'East side of 1630/1650 N'},
+  {id:'z06',name:'Zone 6 — 1700/1730 N West',color:'#7C3AED',desc:'West side of 1700/1730 N'},
+  {id:'z07',name:'Zone 7 — 1700/1730 N East',color:'#4C1D95',desc:'East side of 1700/1730 N'},
+  {id:'z08',name:'Zone 8 — 1760/1800 N West',color:'#B45309',desc:'West side of 1760/1800 N'},
+  {id:'z09',name:'Zone 9 — 1760/1800 N East',color:'#78350F',desc:'East side of 1760/1800 N'},
+  {id:'z10',name:'Zone 10 — 1850 N',color:'#DC2626',desc:'All of 1850 N'},
+  {id:'z11',name:'Zone 11 — Sierra & Osprey',color:'#0891B2',desc:'Sierra Way & Osprey Way'},
+  {id:'z12',name:'Zone 12 — Linen, W.Rim & 4230 W',color:'#6366F1',desc:'Linen Way, West Rim Dr & 4230 W'},
+];
+const RAW=[
+  {name:"Allen, Michael & Michelle",addr:"4289 W 1470 N",members:[{n:"Michael",g:"M"},{n:"Michelle",g:"F"}]},
+  {name:"Anderson, Nathan & Kayla",addr:"4071 W 1850 N",members:[{n:"Nathan",g:"M"},{n:"Kayla",g:"F"}]},
+  {name:"Atkin, Landen & Olivia Ruth",addr:"1424 N West Rim Drive",members:[{n:"Landen",g:"M"},{n:"Olivia Ruth",g:"F"}]},
+  {name:"Austin, Tucker & Angel Dawn",addr:"1338 N West Rim Dr",members:[{n:"Tucker",g:"M"},{n:"Angel Dawn",g:"F"},{n:"Halle Rae",g:"F",age:2}]},
+  {name:"Baird, Cody Calvin & Krista",addr:"4042 W 1760 N",members:[{n:"Cody Calvin",g:"M"},{n:"Krista",g:"F"},{n:"Harley",g:"F",age:17}]},
+  {name:"Barlow, Ianthus & Caitlin Eve",addr:"1374 N Sierra Way",members:[{n:"Ianthus",g:"M"},{n:"Caitlin Eve",g:"F"},{n:"Andie Lynn",g:"F",age:2}]},
+  {name:"Barnes, Tre' & Meg Kathryn",addr:"4132 W 1650 N",members:[{n:"Tre'",g:"M"},{n:"Meg Kathryn",g:"F"}]},
+  {name:"Bilanzich, Ben & McCall",addr:"4167 W 1760 N",members:[{n:"Ben",g:"M"},{n:"McCall",g:"F"},{n:"Drake",g:"M",age:14},{n:"Maverick",g:"M",age:12},{n:"Flynn Ryder",g:"M",age:10},{n:"Sydney Memphis",g:"F",age:8},{n:"Charlee McCall",g:"F",age:6}]},
+  {name:"Bishop, Cody & Ashlee W",addr:"4222 W 1650 N",members:[{n:"Cody",g:"M"},{n:"Ashlee W",g:"F"},{n:"Zoee Mae",g:"F",age:12},{n:"Pipa Grace",g:"F",age:10},{n:"Gavin Cody",g:"M",age:4}]},
+  {name:"Black, Joshua",addr:"4192 W 1650 N",members:[{n:"Joshua",g:"M"}]},
+  {name:"Branam, Brittney Autumn Wright",addr:"4216 W 1530 N",members:[{n:"Brittney Autumn Wright",g:"F"}]},
+  {name:"Bright, Nick & Stephanie Maripaz",addr:"4160 W 1470 N",members:[{n:"Nick",g:"M"},{n:"Stephanie Maripaz",g:"F"},{n:"Leo Jayden",g:"M",age:13},{n:"Justin",g:"M",age:12},{n:"Janelle",g:"F",age:11}]},
+  {name:"Brown, Connor & Taylor",addr:"4196 W 1530 N",members:[{n:"Connor",g:"M"},{n:"Taylor",g:"F"}]},
+  {name:"Browne, Barton Adam & Amanda",addr:"4303 W 1850 N",members:[{n:"Amanda",g:"F"},{n:"Emily",g:"F"}]},
+  {name:"Brulotte, Vanessa Jane",addr:"4158 W 1650 N",members:[{n:"Vanessa Jane",g:"F"}]},
+  {name:"Buckley, Michael Davies & Baillie Nicole",addr:"4199 W 1650 N",members:[{n:"Michael Davies",g:"M"},{n:"Baillie Nicole",g:"F"}]},
+  {name:"Burtenshaw, Jeff",addr:"4052 W 1730 N",members:[{n:"Jeff",g:"M"}]},
+  {name:"Burton, Karen",addr:"4122 W 1530 N",members:[{n:"Karen",g:"F"},{n:"Michael",g:"M"}]},
+  {name:"Caron, Ginger Marie",addr:"4174 W 1530 N",members:[{n:"Ginger Marie",g:"F"}]},
+  {name:"Celentano, Greg & Courtney",addr:"4158 W 1700 N",members:[{n:"Greg",g:"M"},{n:"Courtney",g:"F"}]},
+  {name:"Chavarria Jimenez, Eduardo & Patricia",addr:"4114 W 1730 N",members:[{n:"Eduardo",g:"M"},{n:"Patricia",g:"F"}]},
+  {name:"Childs, Derek",addr:"4128 W 1530 N",members:[{n:"Derek",g:"M"},{n:"Kylee",g:"F"}]},
+  {name:"Christensen, Jarom & Kellie Rebekah",addr:"4126 W 1650 N",members:[{n:"Jarom",g:"M"},{n:"Kellie Rebekah",g:"F"},{n:"Emma",g:"F",age:6}]},
+  {name:"Chung, Nan & Emi",addr:"4090 W 1730 N",members:[{n:"Nan",g:"M"},{n:"Emi",g:"F"},{n:"Milika",g:"F",age:14},{n:"Kaito",g:"M",age:12},{n:"Raiki",g:"M",age:9}]},
+  {name:"Costello, Sean & Brittney Lee",addr:"4232 W 1470 N",members:[{n:"Sean",g:"M"},{n:"Brittney Lee",g:"F"},{n:"Finley James",g:"M",age:3},{n:"August Reid",g:"M",age:1}]},
+  {name:"Cowen, Andrew & Kaitlynn",addr:"1432 N Sierra Way",members:[{n:"Andrew",g:"M"},{n:"Kaitlynn",g:"F"},{n:"Crew Robert",g:"M",age:0}]},
+  {name:"Crockett, Douglas & Michele",addr:"4129 W 1700 N",members:[{n:"Douglas",g:"M"},{n:"Michele",g:"F"}]},
+  {name:"Cutler, David & Tanya",addr:"4123 W 1730 N",members:[{n:"David",g:"M"},{n:"Tanya",g:"F"}]},
+  {name:"Dalton, Shaelynn",addr:"4046 W 1800 N",members:[{n:"Shaelynn",g:"F"},{n:"Remington",g:"M",age:10}]},
+  {name:"Daniel, Devin & Krystal Lynn",addr:"4136 W 1760 N",members:[{n:"Devin",g:"M"},{n:"Krystal Lynn",g:"F"},{n:"Kenzington Rue",g:"F",age:11},{n:"Kennedy Jayne",g:"F",age:9},{n:"Jack Ryan",g:"M",age:5},{n:"Maverick Carter",g:"M",age:3},{n:"Brixton Bear",g:"M",age:0}]},
+  {name:"Darden, David & Heidi Rebecca",addr:"4174 W 1530 N",members:[{n:"David",g:"M"},{n:"Heidi Rebecca",g:"F"},{n:"McKenzie Kay",g:"F"}]},
+  {name:"Davis, George & Jordan Sariah",addr:"4067 W 1800 N",members:[{n:"George",g:"M"},{n:"Jordan Sariah",g:"F"},{n:"George William",g:"M",age:3}]},
+  {name:"Davis, Todd & Kimberly Lynne",addr:"4304 W 1470 N",members:[{n:"Todd",g:"M"},{n:"Kimberly Lynne",g:"F"},{n:"Sawyer Jane",g:"F",age:5},{n:"Hudson",g:"M",age:2}]},
+  {name:"Delgado, Diana",addr:"4078 W 1730 N",members:[{n:"Diana",g:"F"},{n:"Jadyn Michael",g:"M",age:14},{n:"Jayla Opal",g:"F",age:8},{n:"Freyja",g:"F",age:2}]},
+  {name:"Dennison, Brandon & Shaunie",addr:"4059 W 1850 N",members:[{n:"Brandon",g:"M"},{n:"Shaunie",g:"F"},{n:"Holly June",g:"F",age:6},{n:"Charlie",g:"M",age:2}]},
+  {name:"Didas, Jared & Cammie",addr:"4111 W 1800 N",members:[{n:"Jared",g:"M"},{n:"Cammie",g:"F"}]},
+  {name:"Drzayich, Jake & Kaylee Rae",addr:"4079 W 1800 N",members:[{n:"Jake",g:"M"},{n:"Kaylee Rae",g:"F"},{n:"Ellis Emil",g:"M",age:9},{n:"Cohen Matthew",g:"M",age:8},{n:"Isla Rae",g:"F",age:6},{n:"Hayes Jacob",g:"M",age:3}]},
+  {name:"Ehiede, Julius Emi & Abi",addr:"1414 N Linen Way",members:[{n:"Julius Emi",g:"M"},{n:"Abi",g:"F"},{n:"Oisamojie Jared",g:"M",age:9},{n:"Aizenosa Jovanni",g:"M",age:8},{n:"Adunni Jaida",g:"F",age:4}]},
+  {name:"Fielding, Holden & Sarah Kate",addr:"4250 W 1470 N",members:[{n:"Holden",g:"M"},{n:"Sarah Kate",g:"F"},{n:"Elli Kate",g:"F",age:3},{n:"Sutton Louise",g:"F",age:0}]},
+  {name:"Frampton, Michael Brent & Anna McKay",addr:"4106 W 1730 N",members:[{n:"Michael Brent",g:"M"},{n:"Anna McKay",g:"F"},{n:"Stanley Curren",g:"M",age:9},{n:"Arthur Augusto",g:"M",age:3}]},
+  {name:"Francom, Amanda",addr:"4172 W 1800 N",members:[{n:"Amanda",g:"F"},{n:"Talan",g:"M"},{n:"Tayge",g:"M",age:17}]},
+  {name:"Fredrickson, Seth & Makena",addr:"4126 W 1530 N",members:[{n:"Seth",g:"M"},{n:"Makena",g:"F"}]},
+  {name:"Gardner, Tera",addr:"4255 W 1850 N",members:[{n:"Tera",g:"F"},{n:"KalliAnn",g:"F"},{n:"C.J.",g:"M"},{n:"Elizabeth",g:"F",age:16}]},
+  {name:"Garner, Erica Rayeanne",addr:"4216 W 1650 N",members:[{n:"Erica Rayeanne",g:"F"}]},
+  {name:"Gillett, Karen Irma",addr:"4231 W 1470 N",members:[{n:"Karen Irma",g:"F"}]},
+  {name:"Gittins, Taelor & Brooklyn",addr:"1378 N West Rim Dr",members:[{n:"Taelor",g:"M"},{n:"Brooklyn",g:"F"}]},
+  {name:"Goff, Nick & Jessica Daynes",addr:"4171 W 1730 N",members:[{n:"Nick",g:"M"},{n:"Jessica Daynes",g:"F"}]},
+  {name:"Gomez, Marene",addr:"4055 W 1800 N",members:[{n:"Marene",g:"F"}]},
+  {name:"Grant, Matthew & Brittney Lee",addr:"4078 W 1760 N",members:[{n:"Matthew",g:"M"},{n:"Brittney Lee",g:"F"},{n:"Sage Tyler",g:"M",age:18},{n:"Samson David",g:"M",age:13},{n:"Remington Brady",g:"M",age:6}]},
+  {name:"Graves, Toma Edward",addr:"4126 W 1530 N",members:[{n:"Toma Edward",g:"M"},{n:"Mara Jade",g:"F",age:13},{n:"Ayrk Jay",g:"M",age:11}]},
+  {name:"Green, Christy",addr:"4173 W 1850 N",members:[{n:"Christy",g:"F"}]},
+  {name:"Gurr, Kyle Robert",addr:"1455 N Sierra Way",members:[{n:"Kyle Robert",g:"M"}]},
+  {name:"Hale, Kregg & Kennan",addr:"4151 W 1760 N",members:[{n:"Kregg",g:"M"},{n:"Kennan",g:"F"},{n:"Kaelin",g:"F"}]},
+  {name:"Halliday, Jonathan & Kaitlin",addr:"4069 W 1760 N",members:[{n:"Jonathan",g:"M"},{n:"Kaitlin",g:"F"},{n:"Brooklyn James",g:"F",age:6},{n:"Blakely Rae",g:"F",age:4},{n:"Olivia Scott",g:"F",age:0},{n:"Stevie Kaye",g:"F",age:0}]},
+  {name:"Hansen, Jameson",addr:"4216 W 1530 N",members:[{n:"Jameson",g:"M"}]},
+  {name:"Hansen, Max & Meghann",addr:"1365 N Sierra Way",members:[{n:"Max",g:"M"},{n:"Meghann",g:"F"},{n:"Nora",g:"F",age:0}]},
+  {name:"Hansen, Travisse & Stephanie",addr:"4203 W 1630 N",members:[{n:"Travisse",g:"M"},{n:"Stephanie",g:"F"},{n:"Carson",g:"M",age:0}]},
+  {name:"Hazen, Robert & Rachel",addr:"4268 W 1470 N",members:[{n:"Robert",g:"M"},{n:"Rachel",g:"F"}]},
+  {name:"Heath, Bill & Kandace",addr:"4154 W 1760 N",members:[{n:"Bill",g:"M"},{n:"Kandace",g:"F"}]},
+  {name:"Hellewell, Les & Kathleen",addr:"4190 W 1530 N",members:[{n:"Les",g:"M"},{n:"Kathleen",g:"F"}]},
+  {name:"Heperi, Luke William & Echo",addr:"1394 N Linen Way",members:[{n:"Luke William",g:"M"},{n:"Echo",g:"F"}]},
+  {name:"Herrod, Jake & Stacy",addr:"1403 N Linen Way",members:[{n:"Jake",g:"M"},{n:"Stacy",g:"F"},{n:"Summit Rae",g:"F",age:3}]},
+  {name:"Herrod, Scott & Deanna",addr:"1412 N Osprey Way",members:[{n:"Scott",g:"M"},{n:"Deanna",g:"F"}]},
+  {name:"Hinojosa, Steven & Erica Belinda",addr:"4185 W 1630 N",members:[{n:"Steven",g:"M"},{n:"Erica Belinda",g:"F"},{n:"Ezra Laim",g:"M",age:9},{n:"Elias Leon",g:"M",age:6},{n:"Arielle Sky",g:"F",age:4},{n:"Ariana Ava",g:"F",age:2},{n:"Steven Luis",g:"M",age:1}]},
+  {name:"Hong, Lolo",addr:"4132 W 1650 N",members:[{n:"Lolo",g:"F"}]},
+  {name:"Hopkins, Andrew & Emma",addr:"4135 W 1850 N",members:[{n:"Andrew",g:"M"},{n:"Emma",g:"F"},{n:"Addison",g:"F",age:9},{n:"Norah Grace",g:"F",age:7},{n:"Charlie",g:"M",age:5},{n:"Stevie Ann",g:"F",age:3}]},
+  {name:"Hudson, Lori",addr:"4117 W 1700 N",members:[{n:"Lori",g:"F"}]},
+  {name:"Huffaker, Kraig & Crystal",addr:"1364 N West Rim Dr",members:[{n:"Kraig",g:"M"},{n:"Crystal",g:"F"},{n:"Calvin",g:"M",age:17},{n:"Camden Mckay",g:"M",age:15},{n:"Taysom",g:"M",age:11}]},
+  {name:"Hulme, Jon & Meggan",addr:"4171 W 1700 N",members:[{n:"Jon",g:"M"},{n:"Meggan",g:"F"},{n:"Macy",g:"F",age:17},{n:"Luke Jonathan",g:"M",age:14},{n:"Dean",g:"M",age:12}]},
+  {name:"Hunter, Isaac & Madeline Ann",addr:"Lehi UT 84043",members:[{n:"Isaac",g:"M"},{n:"Madeline Ann",g:"F"},{n:"Vince Grey",g:"M",age:3},{n:"Maeve",g:"F",age:0}]},
+  {name:"Ignatius, Pinto & Saritha",addr:"4124 W 1470 N",members:[{n:"Pinto",g:"M"},{n:"Saritha",g:"F"},{n:"Evelyn",g:"F",age:10},{n:"Ethan",g:"M",age:7}]},
+  {name:"Innes, Scott James & Caren",addr:"4037 W 1850 N",members:[{n:"Scott James",g:"M"},{n:"Caren",g:"F"},{n:"Ellie Sophia",g:"F",age:11},{n:"Sawyer James",g:"M",age:9},{n:"Lila Jane",g:"F",age:7}]},
+  {name:"Jensen, Jake & McKayla Joann",addr:"4163 W 1630 N",members:[{n:"Jake",g:"M"},{n:"McKayla Joann",g:"F"}]},
+  {name:"Jeppson, Jackson & Emilee Marie",addr:"4216 W 1530 N",members:[{n:"Jackson",g:"M"},{n:"Emilee Marie",g:"F"},{n:"Ada Joan",g:"F",age:0}]},
+  {name:"Jessop, Dan & RaNae",addr:"4038 W 1730 N",members:[{n:"Dan",g:"M"},{n:"RaNae",g:"F"}]},
+  {name:"Jimenez, Grant & Erica Renee",addr:"4038 W 1800 N",members:[{n:"Grant",g:"M"},{n:"Erica Renee",g:"F"},{n:"Harper J.",g:"F",age:10},{n:"Layla Mae",g:"F",age:8},{n:"Emmett Grant",g:"M",age:5},{n:"Max Nielsen",g:"M",age:3}]},
+  {name:"Johns, Tom",addr:"4203 W 1630 N",members:[{n:"Tom",g:"M"}]},
+  {name:"Jones, Payton Kent & Britain Darlynn",addr:"1431 N Osprey Way",members:[{n:"Payton Kent",g:"M"},{n:"Britain Darlynn",g:"F"}]},
+  {name:"Kay, Jennifer Elizabeth",addr:"1572 N 4230 W",members:[{n:"Jennifer Elizabeth",g:"F"}]},
+  {name:"Kelly, Ryan & Madison",addr:"4048 W 1760 N",members:[{n:"Ryan",g:"M"},{n:"Madison",g:"F"},{n:"June Grace",g:"F",age:6}]},
+  {name:"Kirkeiner, Phillip Jay & Hannah Sharon",addr:"4031 W 1800 N",members:[{n:"Phillip Jay",g:"M"},{n:"Hannah Sharon",g:"F"},{n:"Wesley Jay",g:"M",age:2}]},
+  {name:"Krieger, Peri Lynn",addr:"4118 W 1800 N",members:[{n:"Peri Lynn",g:"F"},{n:"Justin",g:"M"}]},
+  {name:"Kung, Richard & Ida",addr:"4049 W 1800 N",members:[{n:"Richard",g:"M"},{n:"Ida",g:"F"}]},
+  {name:"Kussee, Kleis",addr:"4151 W 1760 N",members:[{n:"Kleis",g:"F"}]},
+  {name:"Larsen, Bridger Wayne",addr:"4160 W 1530 N",members:[{n:"Bridger Wayne",g:"M"}]},
+  {name:"Larsen, Kimmarie",addr:"4119 W 1800 N",members:[{n:"Kimmarie",g:"F"}]},
+  {name:"Lee, Spencer & Shelby",addr:"1423 Sierra Way",members:[{n:"Spencer",g:"M"},{n:"Shelby",g:"F"}]},
+  {name:"Lewis, Ian & Aniston",addr:"4231 W 1470 N",members:[{n:"Ian",g:"M"},{n:"Aniston",g:"F"}]},
+  {name:"Lifferth, Andrew & Wendy",addr:"4077 W 1760 N",members:[{n:"Andrew",g:"M"},{n:"Wendy",g:"F"},{n:"Romina Grace",g:"F",age:8},{n:"Bella Sophia",g:"F",age:7},{n:"Penelope Jane",g:"F",age:4},{n:"Maria Elena",g:"F",age:2}]},
+  {name:"Linde, Brent & Angel",addr:"4196 W 1470 N",members:[{n:"Brent",g:"M"},{n:"Angel",g:"F"},{n:"Cameron Brent",g:"M"}]},
+  {name:"Livingston, Stephanie",addr:"4114 W 1730 N",members:[{n:"Stephanie",g:"F"},{n:"Jay Edward",g:"M",age:7},{n:"Luke Immanuel",g:"M",age:5}]},
+  {name:"Loftin, Chase & Jenessa Melissa",addr:"4034 W 1760 N",members:[{n:"Chase",g:"M"},{n:"Jenessa Melissa",g:"F"},{n:"Baylor Chase",g:"M",age:5},{n:"McCoy Fabrizio",g:"M",age:3},{n:"Adria",g:"F",age:0}]},
+  {name:"Lund, Ben",addr:"4126 W 1530 N",members:[{n:"Ben",g:"M"}]},
+  {name:"Lyman, Aaron",addr:"4204 W 1650 N",members:[{n:"Aaron",g:"M"},{n:"Max",g:"M"},{n:"Maizy",g:"F",age:16},{n:"Lennon Georgia",g:"F",age:10}]},
+  {name:"Lynch, Kevin & Kami Lyn",addr:"1405 N Sierra Way",members:[{n:"Kevin",g:"M"},{n:"Kami Lyn",g:"F"},{n:"Rain Eleanor",g:"F",age:4}]},
+  {name:"Lyons, Joseph T & Cami Taylor",addr:"4216 W 1530 N",members:[{n:"Joseph T",g:"M"},{n:"Cami Taylor",g:"F"},{n:"Suede",g:"M",age:5},{n:"Violet Ruth",g:"F",age:1}]},
+  {name:"Maddox, Alec & Jamie Lyn",addr:"1372 N Linen Way",members:[{n:"Alec",g:"M"},{n:"Jamie Lyn",g:"F"},{n:"Olivia James",g:"F",age:0}]},
+  {name:"Madriz Oropeza, Luis Miguel & Suahyli",addr:"1452 N Osprey Way",members:[{n:"Luis Miguel",g:"M"},{n:"Suahyli Jordana",g:"F"},{n:"Stephanie Victoria",g:"F",age:15},{n:"Luis Miguel",g:"M",age:12},{n:"Miguel David",g:"M",age:6}]},
+  {name:"Mark, Miles",addr:"4219 W 1850 N",members:[{n:"Miles",g:"M"}]},
+  {name:"Martin, Tyler & Kathryn Nicole",addr:"4309 W 1850 N",members:[{n:"Tyler",g:"M"},{n:"Kathryn Nicole",g:"F"},{n:"Charlotte Ann",g:"F",age:4}]},
+  {name:"Maxwell, Maurice & Kellie",addr:"4117 W 1850 N",members:[{n:"Maurice",g:"M"},{n:"Kellie",g:"F"},{n:"Malakai Maurice",g:"M",age:6},{n:"Zoey Jade",g:"F",age:2}]},
+  {name:"McNeill, Jackson & Allison Kate",addr:"4126 W 1530 N",members:[{n:"Jackson",g:"M"},{n:"Allison Kate",g:"F"}]},
+  {name:"Meadors, John & Lisa",addr:"4192 W 1650 N",members:[{n:"John",g:"M"},{n:"Lisa",g:"F"}]},
+  {name:"Meyer, Mckenzie",addr:"4333 W 1850 N",members:[{n:"Mckenzie",g:"F"}]},
+  {name:"Moore, Joseph",addr:"4131 W 1650 N",members:[{n:"Joseph",g:"M"}]},
+  {name:"Murphy, Aaron & Denise",addr:"4214 W 1470 N",members:[{n:"Aaron",g:"M"},{n:"Denise",g:"F"},{n:"Derek",g:"M"}]},
+  {name:"Murphy, Ryan & Abbey",addr:"1421 N Linen Way",members:[{n:"Ryan",g:"M"},{n:"Abbey",g:"F"}]},
+  {name:"Mwetu, Dominic & Hailey",addr:"4164 W 1630 N",members:[{n:"Dominic",g:"M"},{n:"Hailey",g:"F"}]},
+  {name:"Nelson, Conner & Claire Alice",addr:"4104 W 1760 N",members:[{n:"Conner",g:"M"},{n:"Claire Alice",g:"F"},{n:"Lucy Sue",g:"F",age:8},{n:"Alice Rose",g:"F",age:3}]},
+  {name:"Walker, Jesse & Abigail Eileen",addr:"4193 W 1650 N",members:[{n:"Jesse",g:"M"},{n:"Abigail Eileen",g:"F"},{n:"Eileen Yvonne",g:"F"}]},
+  {name:"Oler, Bret",addr:"4111 W 1650 N",members:[{n:"Bret",g:"M"},{n:"Kayla",g:"F"},{n:"Braydon",g:"M"}]},
+  {name:"Pearson, Tyler & Kassidy",addr:"1428 N Linen Way",members:[{n:"Tyler",g:"M"},{n:"Kassidy",g:"F"},{n:"Miradell",g:"F",age:5}]},
+  {name:"Perez Sepulveda, Gonzalo & Jenny",addr:"4047 W 1850 N",members:[{n:"Gonzalo",g:"M"},{n:"Jenny",g:"F"},{n:"Gemma Lynne",g:"F",age:6}]},
+  {name:"Petersen, Gary & Dory",addr:"4113 W 1760 N",members:[{n:"Gary",g:"M"},{n:"Dory",g:"F"}]},
+  {name:"Pierce, Jonathan & Hayley Marie",addr:"4153 W 1800 N",members:[{n:"Jonathan",g:"M"},{n:"Hayley Marie",g:"F"},{n:"James David",g:"M",age:10},{n:"Miles Heath",g:"M",age:8}]},
+  {name:"Poulson, Bryan & Jordyn",addr:"1445 N Sierra Way",members:[{n:"Bryan",g:"M"},{n:"Jordyn",g:"F"},{n:"Kayden Neil",g:"M",age:2},{n:"Samuel Rex",g:"M",age:1}]},
+  {name:"Pratt, Dylan John & Kate",addr:"Lehi UT 84043",members:[{n:"Dylan John",g:"M"},{n:"Kate",g:"F"},{n:"Elizabeth Kate",g:"F",age:3},{n:"John Dylan",g:"M",age:1}]},
+  {name:"Ramirez, J.C. & Anabella",addr:"4117 W 1630 N",members:[{n:"J.C.",g:"M"},{n:"Anabella",g:"F"},{n:"Damian Aiden",g:"M",age:6},{n:"Adrian Cristiano",g:"M",age:3},{n:"Thaddeus",g:"M",age:0}]},
+  {name:"Reynolds, Margot Colleen",addr:"1338 N Sierra Way",members:[{n:"Margot Colleen",g:"F",age:2},{n:"Jesse",g:"M"},{n:"Lauren Marie",g:"F"}]},
+  {name:"Robinson, Talmage & Sara Lynne",addr:"4178 W 1470 N",members:[{n:"Talmage",g:"M"},{n:"Sara Lynne",g:"F"}]},
+  {name:"Roose, K C & Lauryn",addr:"1410 N Sierra Way",members:[{n:"K C",g:"M"},{n:"Lauryn",g:"F"},{n:"Elly Pearl",g:"F",age:6},{n:"Hannah Pearl",g:"F",age:2}]},
+  {name:"Rowland, Vicky",addr:"4120 W 1760 N",members:[{n:"Vicky",g:"F"}]},
+  {name:"Sallade, Alex & Ashlyn Nicole",addr:"1379 N Sierra Way",members:[{n:"Alex",g:"M"},{n:"Ashlyn Nicole",g:"F"},{n:"Samuel",g:"M",age:0}]},
+  {name:"Saunders, Gregory Brent & Karina",addr:"4083 W 1850 N",members:[{n:"Gregory Brent",g:"M"},{n:"Karina",g:"F"}]},
+  {name:"Saunders, Kyler Kristopher",addr:"4057 W 1760 N",members:[{n:"Kyler Kristopher",g:"M"}]},
+  {name:"Scott, Brennan",addr:"4181 W 1650 N",members:[{n:"Brennan",g:"M"}]},
+  {name:"Scott, Dean & Audrey",addr:"4181 W 1650 N",members:[{n:"Dean",g:"M"},{n:"Audrey",g:"F"},{n:"Trevor",g:"M"}]},
+  {name:"Shaw, Drew & Jessie",addr:"4146 W 1700 N",members:[{n:"Drew",g:"M"},{n:"Jessie",g:"F"},{n:"Emma Jane",g:"F",age:12},{n:"Michael Drew",g:"M",age:10},{n:"Rexton Scott",g:"M",age:9}]},
+  {name:"Silvey, Scott & Kiona",addr:"4129 W 1630 N",members:[{n:"Scott",g:"M"},{n:"Kiona",g:"F"}]},
+  {name:"Smart, Landon & Sam",addr:"1398 N Sierra Way",members:[{n:"Landon",g:"M"},{n:"Sam",g:"F"},{n:"Holland Marie",g:"F",age:7},{n:"Hudson Don",g:"M",age:4}]},
+  {name:"Smith, Erika",addr:"4041 W 1760 N",members:[{n:"Erika",g:"F"}]},
+  {name:"Smuin, Daniel & Sara",addr:"1386 N Linen Way",members:[{n:"Daniel",g:"M"},{n:"Sara",g:"F"},{n:"Jordyn Rose",g:"F",age:13},{n:"Andrew John",g:"M",age:11},{n:"Preston Roy",g:"M",age:8},{n:"Taylor Daniel",g:"M",age:6},{n:"Harper Sara",g:"F",age:2}]},
+  {name:"Spencer, Quentin James Kawika",addr:"4170 W 1650 N",members:[{n:"Quentin James Kawika",g:"M"}]},
+  {name:"Stanley, Michael & Maren Jeanette",addr:"4108 W 1530 N",members:[{n:"Michael",g:"M"},{n:"Maren Jeanette",g:"F"},{n:"Noah Jack",g:"M",age:7},{n:"Eden Claire",g:"F",age:5}]},
+  {name:"Stauss, Tanner Michael & Victoria Taylor",addr:"4196 W 1470 N",members:[{n:"Tanner Michael",g:"M"},{n:"Victoria Taylor",g:"F"},{n:"Lena Kennedy",g:"F",age:3},{n:"Nora Corinne",g:"F",age:0}]},
+  {name:"Stephan, Austin John & Savannah Nicole",addr:"4146 W 1730 N",members:[{n:"Austin John",g:"M"},{n:"Savannah Nicole",g:"F"}]},
+  {name:"Stone, Bryce & Allison Morgan",addr:"4174 W 1530 N",members:[{n:"Bryce",g:"M"},{n:"Allison Morgan",g:"F"}]},
+  {name:"Taggart, Parker & Leah Hathaway",addr:"4064 W 1730 N",members:[{n:"Parker",g:"M"},{n:"Leah Hathaway",g:"F"},{n:"Cooper Shane",g:"M",age:4}]},
+  {name:"Tang, Yin & Sadie",addr:"4142 W 1470 N",members:[{n:"Yin",g:"M"},{n:"Sadie",g:"F"}]},
+  {name:"Taylor, Austin & Sloane Nicole",addr:"4058 W 1800 N",members:[{n:"Austin",g:"M"},{n:"Sloane Nicole",g:"F"},{n:"Rylee",g:"F"},{n:"Reagan June",g:"F",age:12},{n:"Grey Jeffrey",g:"M",age:9},{n:"Hayes Harrison",g:"M",age:7},{n:"Navy Nicole",g:"F",age:7}]},
+  {name:"Taylor, Cameron & Madeline Elizabeth",addr:"1440 N Osprey Way",members:[{n:"Cameron",g:"M"},{n:"Madeline Elizabeth",g:"F"},{n:"Liv Elizabeth",g:"F",age:9},{n:"Layne Gracie",g:"F",age:6},{n:"Jack Reed",g:"M",age:2},{n:"Luke",g:"M",age:0}]},
+  {name:"Thornley, Chris & Chelsea Elaine",addr:"4134 W 1800 N",members:[{n:"Chris",g:"M"},{n:"Chelsea Elaine",g:"F"},{n:"Vanessa Jane",g:"F",age:6},{n:"Olivia Grace",g:"F",age:1}]},
+  {name:"Townsend, Adam Russell & Taylor",addr:"1357 N Sierra Way",members:[{n:"Adam Russell",g:"M"},{n:"Taylor",g:"F"},{n:"Savvy",g:"F",age:7},{n:"Ari",g:"F",age:4},{n:"Renn",g:"M",age:0}]},
+  {name:"Urban, Nathan & Shelby",addr:"4345 W 1850 N",members:[{n:"Nathan",g:"M"},{n:"Shelby",g:"F"}]},
+  {name:"Vargas, Benjamin Hernandez & Christina",addr:"4078 W 1730 N",members:[{n:"Benjamin Hernandez",g:"M"},{n:"Christina",g:"F"},{n:"Cynthia",g:"F"}]},
+  {name:"Virgo, Mark & Fer",addr:"4129 W 1700 N",members:[{n:"Mark",g:"M"},{n:"Fer",g:"F"}]},
+  {name:"Virgo, Matthew",addr:"4129 W 1700 N",members:[{n:"Matthew",g:"M"},{n:"Michael",g:"M"}]},
+  {name:"Walker, Cole & Lily",addr:"1578 N 4230 W",members:[{n:"Cole",g:"M"},{n:"Lily",g:"F"},{n:"Alina Nicole",g:"F",age:8},{n:"Travis Cole",g:"M",age:5}]},
+  {name:"Watson, Brandon Douglas & Darcy",addr:"1410 N West Rim Dr",members:[{n:"Brandon Douglas",g:"M"},{n:"Darcy",g:"F"},{n:"Holland June",g:"F",age:5},{n:"Wells Michael",g:"M",age:3},{n:"Crew Manning",g:"M",age:1}]},
+  {name:"Watson, Taylor Catherine",addr:"4039 W 1800 N",members:[{n:"Taylor Catherine",g:"F"},{n:"Lorenzo Nye",g:"M",age:5},{n:"Phelps William",g:"M",age:3}]},
+  {name:"Westover, Jonathan & Makayla Marie",addr:"1612 N 4230 W",members:[{n:"Jonathan",g:"M"},{n:"Makayla Marie",g:"F"},{n:"Jaeden Ross",g:"M",age:5},{n:"Harvey Alan",g:"M",age:3}]},
+  {name:"Westphal, Jacob & Johana",addr:"4187 W 1650 N",members:[{n:"Jacob",g:"M"},{n:"Johana",g:"F"},{n:"Cory",g:"M"},{n:"Chase Brandon",g:"M",age:18}]},
+  {name:"Wilkie, Lydia",addr:"1343 N Sierra Way",members:[{n:"Lydia",g:"F"}]},
+  {name:"Williams, Brennan & Catherine Nicole",addr:"4132 W 1700 N",members:[{n:"Brennan",g:"M"},{n:"Catherine Nicole",g:"F"},{n:"Isabelle May",g:"F",age:4}]},
+  {name:"Williams, Morgan & McKenna Elise",addr:"1431 N Osprey Way",members:[{n:"Morgan",g:"M"},{n:"McKenna Elise",g:"F"},{n:"Kai Morgan",g:"M",age:1}]},
+];
+function getEW(addr){const m=addr.match(/(\d{4})\s*W/i);return m?parseInt(m[1]):null;}
+function getNS(addr){const a=addr.toUpperCase();if(a.includes('1850'))return 1850;if(a.includes('1800'))return 1800;if(a.includes('1760'))return 1760;if(a.includes('1730'))return 1730;if(a.includes('1700'))return 1700;if(a.includes('1650'))return 1650;if(a.includes('1630'))return 1630;if(a.includes('1530'))return 1530;if(a.includes('1470'))return 1470;return null;}
+function assignZone(addr){const a=addr.toUpperCase();const ew=getEW(addr);const ns=getNS(addr);if(a.includes('OSPREY')||(a.includes('SIERRA')&&!a.includes('1850')))return'z11';if(a.includes('LINEN')||a.includes('RIM')||a.includes('4230 W')||a.includes('4230W'))return'z12';if(ns===1850)return'z10';if(ns===1760||ns===1800)return ew!==null&&ew<4110?'z08':'z09';if(ns===1700||ns===1730)return ew!==null&&ew<4130?'z06':'z07';if(ns===1630||ns===1650)return ew!==null&&ew<4160?'z04':'z05';if(ns===1530)return ew!==null&&ew<4170?'z02':'z03';if(ns===1470)return'z01';return'z12';}
+const data=RAW.map((h,i)=>({...h,id:i,zone:assignZone(h.addr)}));
+let notes={},captains={},overrides={};
+try{notes=JSON.parse(localStorage.getItem('wn3')||'{}');}catch(e){}
+try{captains=JSON.parse(localStorage.getItem('wc3')||'{}');}catch(e){}
+try{overrides=JSON.parse(localStorage.getItem('wo3')||'{}');}catch(e){}
+data.forEach(h=>{if(overrides[h.id])h.zone=overrides[h.id];});
+function saveAll(){try{localStorage.setItem('wn3',JSON.stringify(notes));localStorage.setItem('wc3',JSON.stringify(captains));localStorage.setItem('wo3',JSON.stringify(overrides));}catch(e){}}
+function getZ(id){return ZONES.find(z=>z.id===id)||ZONES[0];}
+let selectedHH=null,filterZone=null,searchTerm='';
+function switchTab(tab){document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',['map','crm','zones'][i]===tab));document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));document.getElementById('view-'+tab).classList.add('active');if(tab==='map')renderMap();if(tab==='crm'){buildZoneFilter();renderList();}if(tab==='zones')renderZones();}
+const W=820,H=540,ewMin=4025,ewMax=4510,nsMin=1350,nsMax=1880;
+function px(ew){return 18+(ew-ewMin)/(ewMax-ewMin)*(W-36);}
+function py(ns){return H-18-(ns-nsMin)/(nsMax-nsMin)*(H-36);}
+function getCoords(hh){const a=hh.addr.toUpperCase();const ew=getEW(hh.addr);const ns=getNS(hh.addr);if(a.includes('OSPREY')){const nm=hh.addr.match(/(\d{4})\s*N/i);return{x:px(4490),y:py(nm?parseInt(nm[1]):1430)};}if(a.includes('LINEN')){const nm=hh.addr.match(/(\d{4})\s*N/i);return{x:px(4470),y:py(nm?parseInt(nm[1]):1400)};}if(a.includes('SIERRA')||a.includes('SIERRA WAY')){const nm=hh.addr.match(/(\d{4})\s*N/i);return{x:px(4450),y:py(nm?parseInt(nm[1]):1390)};}if(a.includes('RIM')){const nm=hh.addr.match(/(\d{4})\s*N/i);return{x:px(4430),y:py(nm?parseInt(nm[1]):1385)};}if(a.includes('4230 W')||a.includes('4230W')){const nm=hh.addr.match(/(\d{4})\s*N/i);return{x:px(4230),y:py(nm?parseInt(nm[1]):1580)};}if(ew&&ns)return{x:px(ew),y:py(ns)};return{x:px(4200),y:py(1600)};}
+function renderMap(){const svg=document.getElementById('map-svg');svg.innerHTML='';[1470,1530,1630,1650,1700,1730,1760,1800,1850].forEach(ns=>{const y=py(ns);const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1',18);l.setAttribute('x2',W-18);l.setAttribute('y1',y);l.setAttribute('y2',y);l.setAttribute('stroke','#ccc');l.setAttribute('stroke-width','0.5');svg.appendChild(l);const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.setAttribute('x',20);t.setAttribute('y',y-3);t.setAttribute('font-size','9');t.setAttribute('fill','#aaa');t.textContent=ns+' N';svg.appendChild(t);});[[4170,1530],[4160,1640],[4130,1715],[4110,1780]].forEach(([ew,mid])=>{const x=px(ew),y1=py(mid-80),y2=py(mid+80);const dl=document.createElementNS('http://www.w3.org/2000/svg','line');dl.setAttribute('x1',x);dl.setAttribute('x2',x);dl.setAttribute('y1',y1);dl.setAttribute('y2',y2);dl.setAttribute('stroke','#bbb');dl.setAttribute('stroke-width','1');dl.setAttribute('stroke-dasharray','3,3');svg.appendChild(dl);});const tt=document.getElementById('map-tooltip');const mc=document.getElementById('map-container');data.forEach(hh=>{const c=getCoords(hh);const color=getZ(hh.zone).color;const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('cursor','pointer');const ci=document.createElementNS('http://www.w3.org/2000/svg','circle');ci.setAttribute('cx',c.x);ci.setAttribute('cy',c.y);ci.setAttribute('r',notes[hh.id]?7:5);ci.setAttribute('fill',color);ci.setAttribute('stroke','white');ci.setAttribute('stroke-width','1.5');ci.setAttribute('opacity','0.88');g.appendChild(ci);if(notes[hh.id]){const nd=document.createElementNS('http://www.w3.org/2000/svg','circle');nd.setAttribute('cx',c.x+5);nd.setAttribute('cy',c.y-5);nd.setAttribute('r',3);nd.setAttribute('fill','#F0CF23');nd.setAttribute('stroke','white');nd.setAttribute('stroke-width','1');g.appendChild(nd);}g.addEventListener('mouseenter',e=>{const sr=document.getElementById('map-svg').getBoundingClientRect();const cr=mc.getBoundingClientRect();const sx=sr.width/W,sy=sr.height/H;tt.style.display='block';tt.style.left=(sr.left-cr.left+c.x*sx+12)+'px';tt.style.top=(sr.top-cr.top+c.y*sy-10)+'px';tt.innerHTML='<div class="tt-name">'+hh.name+'</div><div style="font-size:11px;color:#888;margin-bottom:2px">'+hh.addr+'</div><div style="font-size:11px;color:'+color+';font-weight:500">'+getZ(hh.zone).name+'</div>';});g.addEventListener('mouseleave',()=>tt.style.display='none');g.addEventListener('click',()=>{switchTab('crm');setTimeout(()=>selectHH(hh.id),50);});svg.appendChild(g);});const leg=document.getElementById('zone-legend');leg.innerHTML='<h3>Zones</h3>';ZONES.forEach(z=>{const cnt=data.filter(h=>h.zone===z.id).length;const item=document.createElement('div');item.className='legend-item';item.innerHTML='<div class="legend-dot" style="background:'+z.color+'"></div><span style="flex:1">'+z.name+'</span><span style="color:#aaa;font-size:10px;margin-left:4px">'+cnt+'</span>';item.onclick=()=>{filterZone=z.id;switchTab('crm');setTimeout(()=>{buildZoneFilter();renderList();},50);};leg.appendChild(item);});}
+function buildZoneFilter(){const bar=document.getElementById('zone-filter-bar');bar.innerHTML='';const all=document.createElement('button');all.className='zf-btn';all.textContent='All';all.style.cssText='border-color:#888;color:#666;';all.onclick=()=>{filterZone=null;renderList();};bar.appendChild(all);ZONES.forEach(z=>{const b=document.createElement('button');b.className='zf-btn';b.textContent=z.name.split('—')[0].trim();b.style.cssText='border-color:'+z.color+';color:'+z.color+';';b.onclick=()=>{filterZone=z.id;renderList();};bar.appendChild(b);});}
+function renderList(){const list=document.getElementById('hh-list');list.innerHTML='';const term=searchTerm.toLowerCase();data.filter(hh=>{if(filterZone&&hh.zone!==filterZone)return false;if(term&&!hh.name.toLowerCase().includes(term)&&!hh.addr.toLowerCase().includes(term))return false;return true;}).forEach(hh=>{const div=document.createElement('div');div.className='household-item'+(selectedHH===hh.id?' selected':'');const z=getZ(hh.zone);div.innerHTML='<div class="hh-name">'+hh.name+(notes[hh.id]?'<span class="hh-has-notes">note</span>':'')+'</div><div class="hh-street">'+hh.addr+'</div><span class="hh-zone-badge" style="background:'+z.color+'22;color:'+z.color+';border:1px solid '+z.color+'44">'+z.name.split('—')[0].trim()+'</span>';div.onclick=()=>selectHH(hh.id);list.appendChild(div);});}
+function filterHouseholds(v){searchTerm=v;renderList();}
+function selectHH(id){selectedHH=id;renderList();const hh=data.find(h=>h.id===id);if(!hh)return;const z=getZ(hh.zone);document.getElementById('crm-detail').innerHTML='<div style="margin-bottom:14px"><div class="detail-name">'+hh.name+'</div><div class="detail-addr">'+hh.addr+'</div><span class="detail-zone-badge" style="background:'+z.color+'22;color:'+z.color+';border:1px solid '+z.color+'44">'+z.name+'</span></div><div class="section-label" style="margin-top:0">Members</div><div class="member-chips">'+hh.members.map(m=>'<div class="member-chip">'+m.n+(m.age!==undefined?'<span class="age">· '+m.age+'</span>':'')+'</div>').join('')+'</div><div class="section-label">Zone assignment</div><select class="assign-select" onchange="changeZone('+id+',this.value)">'+ZONES.map(zz=>'<option value="'+zz.id+'"'+(hh.zone===zz.id?' selected':'')+'>'+zz.name+'</option>').join('')+'</select><div class="section-label">Notes</div><textarea class="notes-area" id="nta" placeholder="Pastoral notes, visit dates, needs, follow-ups...">'+( notes[id]||'')+'</textarea><div style="display:flex;align-items:center"><button class="save-btn" onclick="saveNote('+id+')">Save notes</button><span class="saved-msg" id="smsg">Saved</span></div>';}
+function saveNote(id){const ta=document.getElementById('nta');if(!ta)return;notes[id]=ta.value;saveAll();const m=document.getElementById('smsg');m.style.display='inline';setTimeout(()=>m.style.display='none',1500);renderList();}
+function changeZone(id,zid){const hh=data.find(h=>h.id===id);if(!hh)return;hh.zone=zid;overrides[id]=zid;saveAll();renderList();selectHH(id);}
+function renderZones(){const grid=document.getElementById('zones-grid');grid.innerHTML='';ZONES.forEach(z=>{const zHH=data.filter(h=>h.zone===z.id);const card=document.createElement('div');card.className='zone-card';card.innerHTML='<div class="zone-card-header"><div class="zone-color-dot" style="background:'+z.color+'"></div><div class="zone-card-name">'+z.name+'</div></div><div style="font-size:11px;color:#888;margin-bottom:5px">Captain</div><input class="zone-captain-input" type="text" placeholder="Assign a captain..." value="'+(captains[z.id]||'')+'" oninput="saveCaptain(\''+z.id+'\',this.value)"><div class="zone-count-badge">'+zHH.length+' households · '+z.desc+'</div><div class="zone-hh-list">'+zHH.map(h=>'<div onclick="openHH('+h.id+')">'+h.name.split(',')[0]+'</div>').join('')+'</div>';grid.appendChild(card);});}
+function saveCaptain(zid,val){captains[zid]=val;saveAll();}
+function openHH(id){switchTab('crm');setTimeout(()=>{buildZoneFilter();renderList();selectHH(id);},50);}
+renderMap();
+</script>
+</body>
+</html>
